@@ -168,6 +168,17 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,su
 @media(max-width:640px){.hero-stat{font-size:clamp(42px,11vw,58px)}.hero-figure{border-radius:15px}.panel{border-radius:13px}.tabs button{font-size:11px;padding:10px 4px;gap:4px}.tab-dot{width:6px;height:6px}.chart .bar-row{grid-template-columns:62px minmax(0,1fr) 43px;gap:5px;padding:7px 4px}.axis{grid-template-columns:66px minmax(0,1fr) 47px;gap:5px}.bar-value{font-size:12px}.matrix td button{font-size:12px;padding:6px 5px}.matrix-selection{padding:9px}.inspector-metrics b{font-size:18px}.cost-output .cost-number{font-size:28px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 
+
+/* Reduction rows use the same interactive treatment as the main comparison. */
+.reduction-chart{gap:4px;margin-top:13px}
+.reduction-chart .bar-row{width:100%;background:transparent;border:1px solid transparent;border-radius:8px;padding:7px 7px;text-align:left;min-height:37px;transition:background .18s,border-color .18s,transform .18s}
+.reduction-chart .bar-row:hover{background:#edf2e8;border-color:#e0e7da}.reduction-chart .bar-row[aria-pressed=true]{background:#e6eddf;border-color:#b7cbb0}.reduction-chart .bar-row:active{transform:scale(.987)}
+.reduction-summary{margin-top:12px}
+.reduction-detail{margin-top:12px;border:1px solid #dce5d5;border-radius:10px;background:#f3f6ee;padding:12px 14px}
+.reduction-detail .inspector-metrics{margin-top:7px}.reduction-detail .inspector-metrics b{font-size:19px}
+.lower-grid{align-items:start}.reduction-panel{align-self:stretch}
+@media(max-width:640px){.reduction-detail .inspector-metrics b{font-size:17px}.reduction-panel{align-self:auto}}
+
 </style>
 </head>
 <body>
@@ -228,10 +239,12 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,su
 </article>
 </div>
 <div class="lower-grid">
-<article class="panel">
+<article class="panel reduction-panel">
 <h3>How the newer encoding changed counts</h3><p class="panel-sub">Percentage reduction in absolute input tokens, cl100k_base → o200k_base, by language.</p>
+<p class="chart-hint" style="margin-top:10px">Select a language to inspect the actual reduction.</p>
 <div class="reduction-chart" id="reduction-chart"><p class="panel-sub">Waiting for results.</p></div>
 <div class="reduction-summary"><strong id="reduction-highlight">—</strong><span id="reduction-note">Largest observed reduction across the measured languages.</span></div>
+<div class="reduction-detail" id="reduction-detail" hidden aria-live="polite"><div class="inspector-top"><strong class="inspector-title" id="reduction-language">Hindi</strong><span class="inspector-encoding">Actual token counts</span></div><div class="inspector-metrics"><div><b id="reduction-old">—</b><span>cl100k_base</span></div><div><b id="reduction-new">—</b><span>o200k_base</span></div><div><b id="reduction-saved">—</b><span>Tokens saved</span></div></div></div>
 </article>
 <article class="panel calculator" id="simulator">
 <div class="panel-top"><div><h3>What could this mean for costs?</h3><p class="panel-sub">Explore a normalized input-only cost scenario.</p></div><button class="reset-button" id="reset-cost" type="button" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 9a6 6 0 1 1 1 5M4 9V4m0 5h5"/></svg>Reset</button></div>
@@ -299,7 +312,7 @@ function percent(n){return n.toFixed(1)+"%"}
 function luminance(rgb){const c=rgb.map(x=>{x/=255;return x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
 function contrast(a,b){const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
 function barRow(label,value,max,display,style){
- const row=element("div","bar-row"),track=element("div","bar-track"),bar=element("div","bar "+(style||""));
+ const row=element("button","bar-row"),track=element("span","bar-track"),bar=element("span","bar "+(style||""));row.type="button";bar.style.display="block";
  bar.style.width=Math.max(0,Math.min(100,100*value/max))+"%"; track.setAttribute("aria-hidden","true");track.append(bar);
  row.append(element("span","bar-lang",label),track,element("span","bar-value",display));return row;
 }
@@ -307,8 +320,7 @@ function renderChart(){
  const rows=data.summary.filter(r=>r.tokenizer===activeToken).sort((a,b)=>b.token_ratio-a.token_ratio);
  $("tokenizer-tabs").style.setProperty("--active-index",tokenizerOrder.indexOf(activeToken));
  document.querySelectorAll("#tokenizer-tabs button").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.token===activeToken)));
- const first=chartRows.size===0,previous=new Map();
- if(!first&&!reducedMotion())for(const [l,row] of chartRows)previous.set(l,row.getBoundingClientRect().top);
+ const first=chartRows.size===0;
  for(const [i,r] of rows.entries()){
   let row=chartRows.get(r.language);
   if(!row){
@@ -326,7 +338,7 @@ function renderChart(){
   row.setAttribute("aria-label",r.language+" "+ratio(r.token_ratio)+", inspect measured counts");
  }
  $("chart").replaceChildren(...rows.map(r=>chartRows.get(r.language)));
- if(!first&&!reducedMotion())for(const [l,row] of chartRows){const from=previous.get(l),delta=from-row.getBoundingClientRect().top;if(delta&&typeof row.animate==="function")row.animate([{transform:"translateY("+delta+"px)"},{transform:"translateY(0)"}],{duration:370,easing:"cubic-bezier(.22,1,.36,1)"});}
+ if(!first&&!reducedMotion())for(const row of chartRows.values())if(typeof row.animate==="function")row.animate([{opacity:.62},{opacity:1}],{duration:260,easing:"cubic-bezier(.22,1,.36,1)"});
  const top=rows[0];set("chart-insight",top.language+" has the highest measured ratio with "+activeToken+": "+ratio(top.token_ratio)+" English's token count ("+percent(top.token_premium_pct)+" more input tokens).");
  updateSelection();
 }
@@ -356,8 +368,19 @@ function renderMatrix(){
 }
 function renderReductions(){
  const reductions=data.reductions.slice().sort((a,b)=>b.reduction_pct-a.reduction_pct);
- $("reduction-chart").replaceChildren(...reductions.map((r,i)=>barRow(r.language,Math.abs(r.reduction_pct),100,percent(r.reduction_pct),r.reduction_pct<0?"reference":i===0?"peak":r.language==="English"?"reference":"")));
- set("reduction-highlight",percent(reductions[0].reduction_pct));set("reduction-note",reductions[0].language+" showed the largest reduction in actual token count between the two OpenAI encodings.");
+ const buttons=reductions.map((r,i)=>{
+  const button=barRow(r.language,Math.abs(r.reduction_pct),100,percent(r.reduction_pct),r.reduction_pct<0?"reference":i===0?"peak":r.language==="English"?"reference":"");
+  button.dataset.language=r.language;button.setAttribute("aria-label",r.language+" "+percent(r.reduction_pct)+" reduction, inspect actual counts");
+  button.addEventListener("click",()=>select(r));return button;
+ });
+ function select(r){
+  const before=record("cl100k_base",r.language),after=record("o200k_base",r.language);
+  buttons.forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.language===r.language)));
+  animateValue("reduction-highlight",percent(r.reduction_pct));
+  set("reduction-note",r.language+(r===reductions[0]?" showed the largest reduction in the study.":" used "+percent(r.reduction_pct)+" fewer input tokens with the newer encoding."));
+  set("reduction-language",r.language);animateValue("reduction-old",nf.format(before.total_tokens));animateValue("reduction-new",nf.format(after.total_tokens));animateValue("reduction-saved",nf.format(before.total_tokens-after.total_tokens));$("reduction-detail").hidden=false;
+ }
+ $("reduction-chart").replaceChildren(...buttons);select(reductions[0]);
 }
 function updateCost(){
  if(!data)return;
@@ -398,12 +421,15 @@ $("simulate-selection").addEventListener("click",()=>{if(!data)return;$("cost-to
 $("request-presets").addEventListener("click",event=>{const button=event.target.closest("button[data-requests]");if(!data||!button)return;$("requests").value=button.dataset.requests;updateCost()});
 $("reset-cost").addEventListener("click",()=>{if(!data)return;$("cost-token").value="o200k_base";$("language").value="Turkish";$("requests").value="100000";$("avg").value="500";$("rate").value="1";updateCost()});
 ["cost-token","language","requests","avg","rate"].forEach(id=>$(id).addEventListener("input",updateCost));
-if("IntersectionObserver" in window){
+if(typeof window.addEventListener==="function"){
  const links=[...document.querySelectorAll(".navlinks a")],sections=links.map(link=>document.querySelector(link.getAttribute("href")));
- const observer=new IntersectionObserver(entries=>{
-  const visible=entries.filter(e=>e.isIntersecting).sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top)[0];
-  if(visible)links.forEach(link=>{if(link.getAttribute("href")==="#"+visible.target.id)link.setAttribute("aria-current","location");else link.removeAttribute("aria-current")});else if(window.scrollY<sections[0].offsetTop-120)links.forEach(link=>link.removeAttribute("aria-current"));
- },{rootMargin:"-75px 0px -55% 0px"});sections.forEach(section=>observer.observe(section));
+ let ticking=false;
+ function updateNav(){ticking=false;const threshold=Math.max(140,window.innerHeight*.3);let current=null;
+  for(const section of sections)if(section.getBoundingClientRect().top<=threshold)current=section.id;
+  links.forEach(link=>{if(current&&link.getAttribute("href")==="#"+current)link.setAttribute("aria-current","location");else link.removeAttribute("aria-current")});
+ }
+ const onScroll=()=>{if(!ticking){ticking=true;requestAnimationFrame(updateNav)}};
+ window.addEventListener("scroll",onScroll,{passive:true});window.addEventListener("resize",onScroll);updateNav();
 }
 fetch("summary.json").then(response=>{if(!response.ok)throw Error("Data not found");return response.json()}).then(init).catch(()=>{set("status","Measured results are unavailable. The study design is shown below; check the repository for the benchmark outputs.");$("status").hidden=false});
 </script>
