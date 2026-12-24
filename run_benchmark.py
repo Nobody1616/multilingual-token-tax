@@ -8,9 +8,17 @@ import json
 from pathlib import Path
 import random
 import statistics
+import hashlib
+import re
+import subprocess
+from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent
-DATASET = "openlanguagedata/flores_plus"
+DATASET = "MicrosoftTranslator/NTREX"
+DATASET_URL = "https://github.com/MicrosoftTranslator/NTREX"
+DATASET_FILES = {"eng_Latn":"newstest2019-src.eng.txt", "deu_Latn":"newstest2019-ref.deu.txt",
+                 "tur_Latn":"newstest2019-ref.tur.txt", "spa_Latn":"newstest2019-ref.spa.txt",
+                 "arb_Arab":"newstest2019-ref.arb.txt", "hin_Deva":"newstest2019-ref.hin.txt"}
 QWEN = "Qwen/Qwen3-8B"
 LANGS = {
     "eng_Latn": "English", "deu_Latn": "German", "tur_Latn": "Turkish",
@@ -19,23 +27,37 @@ LANGS = {
 TOKENIZERS = ("cl100k_base", "o200k_base", "Qwen3-8B")
 SEED = 42
 
-def read_jsonl(path):
-    result = {}
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        row = json.loads(line)
-        key = str(row["id"])
-        if key in result:
-            raise ValueError(f"Duplicate sentence ID: {key} in {path}")
-        if not isinstance(row.get("text"), str):
-            raise ValueError(f"Invalid text: {key} in {path}")
-        result[key] = row["text"]
-    return result
+def read_aligned_text(raw):
+    # The source explicitly uses line-aligned human translations. Preserve each
+    # line position, including blank lines, so no translation can shift IDs.
+    lines = raw.decode("utf-8-sig").splitlines()
+    return {str(i+1): text for i, text in enumerate(lines)}
+
+def download_corpus(revision):
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("Dataset revision must be a full Git commit SHA")
+    corpora, hashes = {}, {}
+    for code, filename in DATASET_FILES.items():
+        url = f"https://raw.githubusercontent.com/{DATASET}/{revision}/NTREX-128/{filename}"
+        with urlopen(url, timeout=45) as response:
+            raw = response.read()
+        corpora[code] = read_aligned_text(raw)
+        hashes[code] = hashlib.sha256(raw).hexdigest()
+    if len({len(c) for c in corpora.values()}) != 1:
+        raise ValueError("NTREX language files do not have the same line count")
+    return corpora, hashes
+
+def resolve_dataset_revision():
+    output = subprocess.check_output(["git","ls-remote",DATASET_URL+".git","refs/heads/main"],
+                                     text=True,timeout=45)
+    revision = output.split()[0]
+    if not re.fullmatch(r"[0-9a-f]{40}",revision):
+        raise RuntimeError("Unable to resolve NTREX-128 Git revision")
+    return revision
 
 def sample_ids(corpora, n, seed=SEED):
     common = set.intersection(*(set(c) for c in corpora.values()))
-    eligible = sorted(i for i in common if all(c[i].strip() for c in corpora.values()))
+    eligible = sorted((i for i in common if all(c[i].strip() for c in corpora.values())), key=int)
     if not eligible:
         raise ValueError("No shared non-empty sentence IDs")
     selected = sorted(random.Random(seed).sample(eligible, min(n, len(eligible))))
@@ -140,12 +162,11 @@ def run(n, dataset_revision=None, qwen_revision=None):
     api = HfApi()
     meta_path = ROOT/"data"/"metadata.json"
     previous = json.loads(meta_path.read_text()) if meta_path.exists() else {}
-    ds_sha = api.dataset_info(DATASET, revision=dataset_revision or previous.get("dataset_revision") or "main").sha
+    ds_sha = dataset_revision or previous.get("dataset_revision") or resolve_dataset_revision()
     qwen_sha = api.model_info(QWEN, revision=qwen_revision or previous.get("qwen_revision") or "main").sha
     if not ds_sha or not qwen_sha:
         raise RuntimeError("Unable to resolve pinned source revisions")
-    corpora = {code:read_jsonl(hf_hub_download(DATASET, f"devtest/{code}.jsonl",
-                    repo_type="dataset",revision=ds_sha)) for code in LANGS}
+    corpora, source_hashes = download_corpus(ds_sha)
     ids, eligible = sample_ids(corpora,n)
     qwen = Tokenizer.from_file(hf_hub_download(QWEN,"tokenizer.json",revision=qwen_sha))
     cl = tiktoken.get_encoding("cl100k_base")
@@ -165,7 +186,8 @@ def run(n, dataset_revision=None, qwen_revision=None):
         raise RuntimeError("Invalid measurement matrix")
     summary = summarize(rows)
     reduction = reductions(summary)
-    metadata = {"dataset":DATASET,"dataset_revision":ds_sha,"split":"devtest",
+    metadata = {"dataset":DATASET,"dataset_revision":ds_sha,"split":"NTREX-128/newstest2019",
+                "source_file_sha256":source_hashes,
                 "qwen_model":QWEN,"qwen_revision":qwen_sha,
                 "seed":SEED,"requested_sample_size":n,"sample_size":len(ids),"eligible_shared_ids":eligible,
                 "language_count":len(LANGS),"tokenizer_count":len(TOKENIZERS),"measurements":len(rows),
