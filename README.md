@@ -4,8 +4,6 @@
 
 A compact, reproducible portfolio benchmark investigating how tokenization changes across six languages and three tokenizers. Unlike comparisons of unrelated documents, this analysis pairs the translated sentences in NTREX-128 using shared line-aligned sentence IDs.
 
-> The dashboard shows measured results only after the first successful benchmark run. Until then it displays a pending state.
-
 ## Research question
 
 How many input tokens are required for aligned content in English, German, Turkish, Spanish, Modern Standard Arabic and Hindi, and how do the differences vary across tokenizer generations?
@@ -17,6 +15,32 @@ How many input tokens are required for aligned content in English, German, Turki
 | Tokenizers | OpenAI cl100k_base, o200k_base, Qwen3-8B |
 | Measurements | Up to 18,000 counts (6 translations × 3 tokenizers × 1,000 IDs) |
 | Compute | CPU only; no LLM inference, weights or paid API |
+
+## Results
+
+The first successful benchmark processed **1,000 aligned sentence IDs**, selected from 1,997 eligible shared lines, yielding **18,000 measured input-token counts** across six languages and three tokenizers.
+
+### Relative token consumption (English = 1.00×)
+
+| Language | cl100k_base | o200k_base | Qwen3-8B |
+|---|---:|---:|---:|
+| English | 1.00× | 1.00× | 1.00× |
+| German | 1.57× | 1.31× | 1.55× |
+| Turkish | 1.91× | 1.43× | 1.61× |
+| Spanish | 1.46× | 1.25× | 1.44× |
+| Arabic | 3.15× | 1.43× | 1.66× |
+| Hindi | 4.91× | 1.61× | 4.57× |
+
+![Measured token count ratios by language and tokenizer](figures/language_comparison.png)
+
+**Key findings from this sample:**
+- With o200k_base, German required **30.7%**, Turkish **42.7%**, and Hindi **61.1%** more input tokens than aligned English text.
+- Switching from cl100k_base to o200k_base reduced the measured Hindi token total by **67.5%** and Arabic by **55.1%**.
+- Among the three tested tokenizers, o200k_base had the lowest observed token premium relative to English for every non-English language in this dataset.
+
+These are paired descriptive ratios for translated news sentences, not a universal measure of model accuracy or real billed API costs.
+
+**Explore:** [Summary data](data/summary.csv) · [Per-sentence measurements](data/token_counts.csv) · [Reproduction metadata](data/metadata.json) · [All figures](figures/) · [Successful benchmark run](https://github.com/Nobody1616/multilingual-token-tax/actions/runs/51597747202)
 
 ## Reproduce
 
