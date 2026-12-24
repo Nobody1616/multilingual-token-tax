@@ -2,7 +2,7 @@
 
 **Same meaning. Different languages. Different input-token costs.**
 
-A compact, reproducible portfolio benchmark investigating how tokenization changes across six languages and three tokenizers. Unlike comparisons of unrelated documents, this analysis pairs the translated sentences in FLORES+ using shared sentence IDs.
+A compact, reproducible portfolio benchmark investigating how tokenization changes across six languages and three tokenizers. Unlike comparisons of unrelated documents, this analysis pairs the translated sentences in NTREX-128 using shared line-aligned sentence IDs.
 
 > The dashboard shows measured results only after the first successful benchmark run. Until then it displays a pending state.
 
@@ -12,7 +12,7 @@ How many input tokens are required for aligned content in English, German, Turki
 
 | Scope | Design |
 |---|---|
-| Source | FLORES+ devtest (shared, aligned sentence IDs) |
+| Source | NTREX-128 (newstest2019; line-aligned human translations) |
 | Sample | Up to 1,000 common non-empty IDs, fixed seed 42 |
 | Tokenizers | OpenAI cl100k_base, o200k_base, Qwen3-8B |
 | Measurements | Up to 18,000 counts (6 translations × 3 tokenizers × 1,000 IDs) |
@@ -20,7 +20,7 @@ How many input tokens are required for aligned content in English, German, Turki
 
 ## Reproduce
 
-Use Python 3.11 or 3.12 with internet access to fetch public data and tokenizer files.
+Use Python 3.11 or 3.12, Git and internet access to fetch public data and tokenizer files.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -47,15 +47,17 @@ The dashboard estimates input cost using a user-specified rate per million token
 
 ## Method and limitations
 
-Join FLORES+ rows by sentence ID within devtest; keep only shared, nonempty translations, sample without replacement with a fixed seed. Count original text with the three tokenizers without special tokens or chat templates. Validate unique measurements and balanced samples. Only token counts are compared. Translation length, domain, morphology and vocabulary all affect the results. Translated benchmark text is not representative of every real-world user request; no conclusions about model quality, latency, actual billing, free-tier usage, or output-token cost are warranted. The measured corpus ratios are descriptive, not universal constants.
+Join NTREX-128 text files by line-aligned sentence ID, validate equal file lengths; keep only shared, nonempty translations, sample without replacement with a fixed seed. Count original text with the three tokenizers without special tokens or chat templates. Validate unique measurements and balanced samples. Only token counts are compared. Translation length, domain, morphology and vocabulary all affect the results. Translated news benchmark text is not representative of every real-world user request; no conclusions about model quality, latency, actual billing, free-tier usage, or output-token cost are warranted. The measured corpus ratios are descriptive, not universal constants.
 
 ## Sources and attribution
 
-- [FLORES+ dataset and documentation](https://huggingface.co/datasets/openlanguagedata/flores_plus), Open Language Data Initiative, CC BY-SA 4.0. Source text is downloaded at runtime and not redistributed here.
+- [NTREX-128 dataset and documentation](https://github.com/MicrosoftTranslator/NTREX), Microsoft Translator, CC BY-SA 4.0. Human-translated references for WMT19 newstest2019. Source text is downloaded at runtime and not redistributed here.
+- Federmann, Kocmi and Xin (2022), [NTREX-128 – News Test References for MT Evaluation of 128 Languages](https://aclanthology.org/2022.sumeval-1.4/).
+- Barrault et al. (2019), [Findings of the 2019 Conference on Machine Translation](https://aclanthology.org/W19-5301/).
 - [OpenAI tiktoken](https://github.com/openai/tiktoken), MIT; [model-to-encoding mapping](https://github.com/openai/tiktoken/blob/main/tiktoken/model.py).
 - [Qwen3-8B tokenizer](https://huggingface.co/Qwen/Qwen3-8B), Apache 2.0. Only the tokenizer artifact is fetched.
 - Petrov et al. (2023), [Language Model Tokenizers Introduce Unfairness Between Languages](https://arxiv.org/abs/2305.15425).
 - Ahia et al. (2023), [Do All Languages Cost the Same?](https://arxiv.org/abs/2305.13707).
 - Inspiration: [nazmul284/tokenizer-cost-benchmark](https://github.com/nazmul284/tokenizer-cost-benchmark). This project implements a separate sentence-aligned analysis.
 
-The original code is MIT-licensed. The FLORES+ source data remains licensed under CC BY-SA 4.0; third-party tokenizer licenses remain unchanged.
+The original code is MIT-licensed. The NTREX-128 source data remains licensed under CC BY-SA 4.0; third-party tokenizer licenses remain unchanged.
