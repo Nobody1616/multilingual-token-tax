@@ -40,7 +40,7 @@ The first successful benchmark processed **1,000 aligned sentence IDs**, selecte
 
 These are paired descriptive ratios for translated news sentences, not a universal measure of model accuracy or real billed API costs.
 
-**Explore:** [Summary data](data/summary.csv) · [Per-sentence measurements](data/token_counts.csv) · [Reproduction metadata](data/metadata.json) · [All figures](figures/) · [Successful benchmark run](https://github.com/Nobody1616/multilingual-token-tax/actions/runs/51597747202)
+**Explore:** [Executed analysis notebook](analysis.ipynb) · [Summary data](data/summary.csv) · [Per-sentence measurements](data/token_counts.csv) · [Reproduction metadata](data/metadata.json) · [All figures](figures/) · [Successful benchmark run](https://github.com/Nobody1616/multilingual-token-tax/actions/runs/51597747202)
 
 ## Reproduce
 
@@ -55,6 +55,7 @@ python run_benchmark.py
 The first run resolves the dataset and Qwen tokenizer revision, records exact package versions, and saves the sampled IDs. Later runs reuse recorded revisions; explicitly use `--dataset-revision` and `--qwen-revision` to update them.
 
 Outputs:
+- `analysis.ipynb`: measured analysis, comparison chart and input-cost scenarios; code cells executed against the generated summary.
 - `data/token_counts.csv`: one row per sentence ID, language and tokenizer, without source text.
 - `data/summary.csv`: total, mean, median, P90, ratios and premium.
 - `data/metadata.json`: exact source revisions, sample IDs and validation information.
