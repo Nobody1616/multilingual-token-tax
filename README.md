@@ -2,6 +2,8 @@
 
 **Same meaning. Different languages. Different input-token costs.**
 
+[**Open the live research dashboard**](https://nobody1616.github.io/multilingual-token-tax/) · [Analysis notebook](analysis.ipynb)
+
 A compact, reproducible portfolio benchmark investigating how tokenization changes across six languages and three tokenizers. Unlike comparisons of unrelated documents, this analysis pairs the translated sentences in NTREX-128 using shared line-aligned sentence IDs.
 
 ## Research question
